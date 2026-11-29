@@ -52,7 +52,7 @@ function statusAppliedMessage(name, statusName) {
   if (statusName === "화상") return `${name}${josa(name, "은는")} 화상을 입었다!`;
   if (statusName === "마비") return `${name}${josa(name, "은는")} 마비되어 기술이 나오기 어려워졌다!`;
   if (statusName === "얼음") return `${name}${josa(name, "은는")} 얼어붙었다!`;
-  return `${name}${josa(name, "이가")} ${statusName} 상태가 되었다!`;
+  return `${name}${josa(name, "은는")} ${statusName} 상태가 되었다!`;
 }
 
 // 상태이상 부여 시도. 면역이거나 이미 상태이상이 있으면 적용하지 않고 사유(reason)와 안내 메시지를 함께 반환.

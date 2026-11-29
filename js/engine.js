@@ -135,9 +135,9 @@ function hasStab(attackerTypes, moveType) {
   return Array.isArray(attackerTypes) && attackerTypes.includes(moveType);
 }
 
-// 회피율(%) = 5 * (방어자 spd - 공격자 spd), 0~10% 범위로 clamp
+// 기본 회피율(%) = 3 * (방어자 spd - 공격자 spd), 0~18% 범위로 clamp (랭크 보정 전)
 function calcBaseEvasionPercent(attackerSpd, defenderSpd) {
-  return Math.max(0, Math.min(18, 5 * (defenderSpd - attackerSpd)));
+  return Math.max(0, Math.min(18, 3 * (defenderSpd - attackerSpd)));
 }
 
 // 명중 판정 (기술 자체의 명중률만 사용). 실패하면 "빗나갔다" - 공격자 쪽 귀책.
@@ -160,11 +160,11 @@ function healRatio(heal, weatherType) {
 }
 
 // 회피 판정 (방어자의 회피율만 사용). 성공하면 "맞지 않았다" - 방어자 쪽 회피.
-// 회피율 = spd차 기반 회피율(0~10%) * 회피 랭크 보정값(0.7~1.3)
+// 회피율 = 기본 회피율(0~18%) * 방어자 속도 랭크 보정값(0.4~1.6). 랭크 보정 후에는 18%를 넘을 수 있음 (최대 28.8%)
 function rollEvasion(attacker, defender, defenderRanks, currentTurn) {
-  const baseEvasionPct = calcBaseEvasionPercent(attacker.spd, defender.spd);
+  const baseEvasionPct = calcBaseEvasionPercent(attacker.spd ?? 0, defender.spd ?? 0);
   const evasionRankMult = rankMultiplier(getEffectiveRank(defenderRanks, "evasion", currentTurn));
-  const finalEvasionPct = Math.max(0, Math.min(100, baseEvasionPct * evasionRankMult));
+  const finalEvasionPct = baseEvasionPct * evasionRankMult;
   return Math.random() < finalEvasionPct / 100;
 }
 
@@ -358,9 +358,10 @@ function targetsOpponent(moveData) {
   return !!(rank.targetAtk || rank.targetDef || rank.targetSpd);
 }
 
-// 급소 판정. 급소율 = 공격력 * 2% (100% 상한). 급소 시 최종 피해량 x1.5.
-function rollCrit(attacker) {
-  return Math.random() < Math.min(1, (attacker.atk ?? 0) * 0.02);
+// 급소 판정. 급소율 = 공격력 * 2% (+ highCrit 기술이면 5%p, 100% 상한). 급소 시 최종 피해량 x1.5.
+function rollCrit(attacker, moveData) {
+  const bonus = moveData?.highCrit ? 0.05 : 0;
+  return Math.random() < Math.min(1, (attacker.atk ?? 0) * 0.02 + bonus);
 }
 
 // 랭크 변화 로그 메시지. oldValue/newValue는 적용 전/후의 유효 랭크값(-3~3), wasIncrease는 이번에 올리려던 시도였는지.
@@ -1152,7 +1153,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
                 ? bodyPressRawDamage(power, attacker, defender, rankMultiplier(getEffectiveRank(myRanks, "def", currentTurn)), defMult, typeMult, stab, roll)
                 : (power + atkStat * 4 + roll) * dmgAtkMult * typeMult * stab * weatherMult -
                   defender.def * 3 * defMult;
-              isCrit = rollCrit(attacker);
+              isCrit = rollCrit(attacker, moveData);
               hitDmg = Math.max(0, Math.round(rawDamage * (isCrit ? 1.5 : 1) * screenMult * undergroundMult));
             }
             newHp = Math.max(0, newHp - hitDmg);
@@ -1714,9 +1715,8 @@ export function resolveRound(room, choices) {
   if (p1Switch !== p2Switch) {
     // 한쪽만 교체: 교체가 먼저 (다이스 없음)
     order = p1Switch ? ["p1", "p2"] : ["p2", "p1"];
-  } else if (p1Priority !== p2Priority && !(p1Priority > 0 && p2Priority > 0)) {
+  } else if (p1Priority !== p2Priority) {
     // 둘 다 기술인데 선제 순위(priority)가 다름: 높은 쪽이 먼저 (다이스/선공 로그 없음)
-    // 단, 양쪽 다 선제기(priority > 0)면 순위 차이와 상관없이 아래의 속도 판정으로 넘어간다
     order = p1Priority > p2Priority ? ["p1", "p2"] : ["p2", "p1"];
   } else {
     const { first, r1, r2 } = decideFirst(p1Active, p2Active, room.p1_ranks, room.p2_ranks, room.round_no ?? 1);
