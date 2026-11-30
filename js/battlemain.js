@@ -36,13 +36,12 @@ for (const info of ROOMS) {
     card.dataset.status = "loading";
 
     const visual = el("div", "room-visual");
-    visual.append(el("span", "room-no", String(info.no).padStart(2, "0")));
+    visual.append(el("span", "room-no-label", "ROOM"), el("span", "room-no", String(info.no).padStart(2, "0")));
     const pill = el("span", "status-pill");
     pill.append(el("span", "status-dot"), el("span", "status-label", "불러오는 중"));
     visual.append(pill);
     const mine = el("span", "room-mine", "복귀");
     mine.hidden = true;
-    visual.append(mine);
 
     const body = el("div", "room-body");
     body.append(el("h2", "room-name", info.name));
@@ -57,7 +56,7 @@ for (const info of ROOMS) {
     foot.append(watchers, cta);
     body.append(foot);
 
-    card.append(visual, body);
+    card.append(visual, body, mine);
     page.append(card);
     cards.set(info.id, card);
 }

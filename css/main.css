@@ -13,6 +13,28 @@
 .post.full { cursor: default; padding-top: 16px; }
 .post.full:hover { background: none; }
 
+/* 타임라인: 글 하나하나를 카드로 */
+.feed { display: flex; flex-direction: column; gap: 10px; padding: 0 16px; }
+/* 배틀 방 카드와 같은 결: 오른쪽 위를 깎은 흰 카드 + 왼쪽 세로 바 */
+.feed .post, .feed > .skel {
+  position: relative;
+  padding: 15px 18px 6px 19px;
+  background: #fff;
+  border: 0;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+}
+.feed .post {
+  transition: transform .18s cubic-bezier(.2, .9, .3, 1.2);
+}
+.feed .post::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: var(--sky);
+  transition: background .15s, width .15s;
+}
+.feed .post:hover { background: #fff; transform: translateX(4px); }
+.feed .post:hover::before { background: var(--char); width: 5px; }
+.feed > .skel { padding: 16px 18px; }
+
 .post-avatar { flex-shrink: 0; height: fit-content; }
 .post-avatar .avatar { transition: filter .15s; }
 .post-avatar:hover .avatar { filter: brightness(.92); }
@@ -28,7 +50,7 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%;
 }
 .post-name:hover { text-decoration: underline; }
-.post-handle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.post-handle { font-family: var(--en); font-weight: 600; font-size: 15px; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .post-dot { flex-shrink: 0; }
 .post-head time { white-space: nowrap; flex-shrink: 0; }
 .post-del { margin-left: auto; margin-top: -6px; margin-bottom: -6px; color: var(--muted); }
@@ -44,52 +66,58 @@
 
 .act {
   display: inline-flex; align-items: center; gap: 4px;
-  min-width: 52px; height: 36px; padding: 0 8px;
-  border: 0; background: none; border-radius: 999px;
-  color: var(--muted); font-size: 13.5px; font-weight: 600;
+  min-width: 52px; height: 34px; padding: 0 12px;
+  border: 0; background: none; border-radius: 0;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  font-family: var(--en);
+  color: var(--muted); font-size: 15px; font-weight: 700;
   transition: color .15s, background .15s;
 }
 .act .ic { width: 19px; height: 19px; transition: transform .2s; }
-.act-comment:hover { color: var(--accent); }
+.act-comment:hover { color: var(--char); background: var(--accent-soft); }
 .act-comment:hover .ic { background: none; }
-.act-like:hover { color: var(--like); }
+.act-like:hover { color: var(--like); background: var(--like-soft); }
 .act-like.on { color: var(--like); }
 .act-like.on .ic { animation: likePop .35s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes likePop { 40% { transform: scale(1.35); } }
-.act.sm { height: 28px; min-width: 0; padding: 0 8px; font-size: 12.5px; }
+.act.sm { height: 28px; min-width: 0; padding: 0 9px; font-size: 13.5px; }
 .act.sm .ic { width: 15px; height: 15px; }
 .act.sm:hover { background: var(--surface-2); color: var(--text); }
 .act.danger:hover { color: var(--danger); background: var(--danger-soft); }
 
 .feed-foot { padding: 20px 16px 40px; display: flex; justify-content: center; }
-.feed-end { margin: 0; color: var(--muted); font-size: 14px; }
+.feed-end {
+  margin: 0; display: flex; align-items: center; gap: 12px;
+  color: var(--muted); font: 700 12px / 1 var(--en); letter-spacing: .22em;
+}
+.feed-end::before, .feed-end::after { content: ""; width: 36px; height: 1px; background: var(--accent-2); }
 
 /* ── 플로팅 버튼 ─────────────────────────────── */
 .fabs {
   position: fixed; z-index: 30;
-  right: max(20px, calc((100vw - var(--col) - var(--side)) / 2 - 84px));
+  right: max(20px, calc((100vw - var(--col)) / 2 - 92px));
   bottom: calc(24px + var(--safe-b));
   display: flex; flex-direction: column; align-items: center; gap: 14px;
 }
 .fab {
   position: relative;
-  width: 60px; height: 60px; border-radius: 50%; border: 0;
+  width: 58px; height: 58px; border-radius: 16px; border: 0;
   display: grid; place-items: center;
-  background: var(--grad); color: var(--accent-ink);
-  box-shadow: 0 10px 24px -10px rgba(79, 122, 141, .5), 0 2px 6px rgba(44, 67, 80, .15);
+  background: var(--char); color: var(--sky);
+  box-shadow: 0 10px 24px -10px rgba(60, 60, 60, .5), 0 2px 6px rgba(60, 60, 60, .15);
   transition: transform .15s, box-shadow .15s;
 }
 .fab .ic { width: 26px; height: 26px; }
 .fab:hover { transform: translateY(-2px); }
 .fab:active { transform: scale(.94); }
 .fab-sub {
-  width: 50px; height: 50px;
-  background: var(--surface); color: var(--accent);
+  width: 48px; height: 48px; border-radius: 15px;
+  background: #fff; color: var(--char);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
 }
 .fab-sub .ic { width: 22px; height: 22px; }
-.fab-sub:hover { background: var(--surface-3); border-color: rgba(150, 182, 197, .55); }
+.fab-sub:hover { background: var(--surface-3); border-color: rgba(169, 199, 236, .55); }
 
 .badge {
   position: absolute; top: -2px; right: -2px;
@@ -102,13 +130,13 @@
 }
 @keyframes badgeIn { from { transform: scale(0); } }
 
-@media (max-width: 1080px) {
+@media (max-width: 900px) {
   .fabs { right: 20px; }
 }
 @media (max-width: 640px) {
   .fabs { right: 16px; bottom: calc(var(--nav-h) + var(--safe-b) + 16px); gap: 12px; }
-  .fab { width: 56px; height: 56px; }
-  .fab-sub { width: 46px; height: 46px; }
+  .fab { width: 54px; height: 54px; border-radius: 17px; }
+  .fab-sub { width: 46px; height: 46px; border-radius: 14px; }
 }
 
 /* ── 글쓰기 ─────────────────────────────────── */
@@ -177,10 +205,10 @@
 .msg.unread { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
 .msg.unread::after {
   content: ""; position: absolute; right: 16px; top: 20px;
-  width: 8px; height: 8px; border-radius: 50%; background: var(--badge);
+  width: 7px; height: 7px; background: var(--badge); transform: rotate(45deg);
 }
 .msg-ic {
-  width: 42px; height: 42px; border-radius: 14px; flex-shrink: 0;
+  width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0;
   display: grid; place-items: center;
   background: var(--surface-2); color: var(--accent);
 }

@@ -1,18 +1,20 @@
 /* 상점 */
 .wallet {
-  margin: 16px;
+  position: relative; overflow: hidden;
+  margin: 4px 16px 16px;
   padding: 22px 22px 20px;
-  border-radius: 22px;
+  border-radius: var(--radius);
   background:
-    radial-gradient(120% 160% at 100% 0%, rgba(255, 255, 255, .25), transparent 50%),
+    radial-gradient(circle, rgba(255, 255, 255, .3) 1px, transparent 1.5px) 0 0 / 12px 12px,
+    linear-gradient(115deg, transparent 62%, rgba(169, 199, 236, .55) 62% 70%, transparent 70%),
     var(--grad);
   color: var(--accent-ink);
-  box-shadow: 0 18px 40px -18px rgba(79, 122, 141, .4);
+  box-shadow: 0 18px 40px -18px rgba(60, 60, 60, .4);
 }
-.wallet-label { font-size: 13px; font-weight: 700; opacity: .85; }
+.wallet-label { font: 700 11px / 1 var(--en); letter-spacing: .28em; opacity: .7; }
 .wallet-value { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; }
 .wallet-value .ic { width: 26px; height: 26px; align-self: center; }
-.wallet-value b { font-size: 34px; font-weight: 900; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.wallet-value b { font: 700 40px / 1 var(--en); letter-spacing: .01em; }
 .wallet-value small { font-size: 13px; font-weight: 800; letter-spacing: .1em; opacity: .9; }
 
 .shop-list { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 40px; }
@@ -28,13 +30,13 @@
 }
 .item:hover { box-shadow: var(--shadow); }
 .item-anon { --ic-bg: #ECEBE4; --ic: #5F6E75; }
-.item-shard { --ic-bg: #E3EDF1; --ic: #4F7A8D; }
+.item-shard { --ic-bg: #E7EFFA; --ic: #3F6FAE; }
 .item-flower { --ic-bg: #F3E6DE; --ic: #A87266; }
 
 .item-ic {
   width: 56px; height: 56px; flex-shrink: 0;
   display: grid; place-items: center;
-  border-radius: 18px;
+  border-radius: 12px;
   background: var(--ic-bg); color: var(--ic);
 }
 .item-ic .ic { width: 28px; height: 28px; }
@@ -58,7 +60,7 @@
 
 @media (max-width: 420px) {
   .item { flex-direction: column; gap: 10px; }
-  .item-ic { width: 48px; height: 48px; border-radius: 15px; }
+  .item-ic { width: 48px; height: 48px; border-radius: 10px; }
   .item-btns { width: 100%; }
   .item-btns .btn { flex: 1; }
 }
@@ -75,7 +77,7 @@
 
 .fee-box {
   display: flex; flex-direction: column; gap: 6px;
-  padding: 14px 16px; border-radius: 14px;
+  padding: 14px 16px; border-radius: 10px;
   background: var(--surface-2);
   font-size: 14px;
 }

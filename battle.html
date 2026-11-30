@@ -4,28 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BLESS · 배틀</title>
-  <meta name="theme-color" content="#E4ECEF">
+  <meta name="theme-color" content="#EEF3F7">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/battleroom.css">
 </head>
 <body class="is-loading">
   <div class="app">
-    <aside class="sidebar" id="sidebar"></aside>
+    <header class="topbar" id="sidebar"></header>
 
     <main class="column">
       <header class="col-header">
-        <h1><span data-icon="ball"></span> 배틀</h1>
+        <h1>배틀 <small class="h-en">BATTLE</small></h1>
       </header>
 
       <section class="room-hero">
         <div>
-          <p class="room-hero-kicker">Until nothing stands between you and peace</p>
-          <h2 class="room-hero-title">BATTLE ROOM</h2>
+          <p class="room-hero-kicker">PVP ARENA</p>
+          <h2 class="room-hero-title">BATTLE<br><span>ROOM</span></h2>
+          <p class="room-hero-desc">Until nothing stands between you and peace</p>
         </div>
         <div class="room-summary" id="room-summary" aria-live="polite"></div>
       </section>
 
+      <div class="room-list-head"><b>ROOM SELECT</b><small>방을 골라 입장하세요</small></div>
       <div id="room-grid"></div>
     </main>
   </div>

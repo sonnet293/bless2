@@ -209,10 +209,10 @@ function bindCompose() {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) $("#composeForm").requestSubmit();
   });
 
-  $("#composeBtn").addEventListener("click", () => {
+  document.querySelectorAll("#composeBtn, [data-compose]").forEach((b) => b.addEventListener("click", () => {
     openDialog(composeDlg);
     setTimeout(() => text.focus(), 30);
-  });
+  }));
 
   $("#composeForm").addEventListener("submit", (e) => {
     e.preventDefault();

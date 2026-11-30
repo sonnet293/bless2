@@ -72,25 +72,68 @@
 .login-wrap { position: relative; z-index: 1; width: 100%; max-width: 400px; min-width: 0; }
 .login-form .input-wrap input { width: 100%; } /* input 기본 폭(약 20자)이 카드를 밀어내지 않게 */
 
+/* 카드: 모서리를 깎은 흰 판 (그림자는 부모 filter로 깎인 모양 그대로) */
+.login-wrap { filter: drop-shadow(0 24px 40px rgba(60, 60, 60, .22)); }
 .login-card {
-  background: color-mix(in srgb, var(--surface) 86%, transparent);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--border);
-  border-radius: 25px;
-  padding: 40px 28px 30px;
-  box-shadow: var(--shadow-lg);
+  --cut: 20px;
+  position: relative;
+  background: #fff;
+  padding: 34px 30px 22px;
   text-align: center;
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
 }
+/* 위쪽 마디선 */
+.login-card::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px;
+  background: linear-gradient(90deg, var(--char) 0 46%, transparent 46% 48%, var(--sky) 48% 60%, transparent 60% 62%, var(--sky-2) 62% 66%, transparent 66%);
+}
+/* 오른쪽 위 사선 장식 */
+.login-card::after {
+  content: ""; position: absolute; top: -30px; right: 6px; width: 36px; height: 100px;
+  background: linear-gradient(90deg, var(--sky) 0 50%, transparent 50% 66%, var(--sky-2) 66%);
+  transform: skewX(-22deg); opacity: .55;
+  pointer-events: none;
+}
+
+.login-kicker {
+  margin: 0 0 18px;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  font: 700 11px / 1 var(--en); letter-spacing: .32em; color: var(--accent);
+}
+.login-kicker::before, .login-kicker::after { content: ""; width: 22px; height: 2px; background: var(--sky); }
+
+.login-foot {
+  display: flex; align-items: center; gap: 10px;
+  margin: 22px -30px 0; padding: 10px 30px 0;
+  border-top: 1px dashed var(--border);
+  font: 700 10.5px / 1 var(--en); letter-spacing: .28em; color: var(--muted);
+}
+.login-foot i { flex: 1; height: 2px; background: var(--seg); opacity: .8; }
+
+/* 화면 모서리 HUD 문구 */
+.login-hud {
+  position: fixed; z-index: 0;
+  display: flex; align-items: center; gap: 8px;
+  font: 700 11px / 1 var(--en); letter-spacing: .3em; color: var(--char);
+  opacity: .6; pointer-events: none;
+}
+.login-hud-top { top: 22px; right: 24px; }
+.login-hud-top i { width: 7px; height: 7px; background: var(--ok); transform: rotate(45deg); animation: hudBlink 1.6s ease-in-out infinite; }
+.login-hud-bottom { bottom: 22px; left: 24px; }
+.login-hud-bottom::before { content: ""; width: 26px; height: 2px; background: var(--char); }
+@keyframes hudBlink { 50% { opacity: .25; } }
 
 .login-title { margin: 0; line-height: 0; }
 .login-logo {
   display: block;
-  width: 240px; max-width: 80%; height: auto;
+  width: 230px; max-width: 78%; height: auto;
   margin: 0 auto 8px;
   filter: drop-shadow(0 0 6px var(--accent-glow));
 }
-.login-sub { margin: 6px 0 28px; color: var(--muted); font-size: 15px; }
+.login-sub { margin: 6px 0 26px; color: var(--muted); font-size: 14.5px; font-weight: 600; }
+.login-form .field-label { font: 700 12px / 1 var(--en); letter-spacing: .22em; text-transform: uppercase; color: var(--text-2); }
+.login-form .input-wrap { background: var(--surface-2); border-bottom: 2px solid var(--sky); border-radius: 6px 6px 2px 2px; }
+.login-form .btn.primary { height: 52px; font: 700 18px / 1 var(--en); letter-spacing: .3em; }
 
 .login-form { display: flex; flex-direction: column; gap: 16px; text-align: left; }
 .login-form .btn { margin-top: 6px; }
@@ -106,7 +149,10 @@
 }
 
 @media (max-width: 420px) {
-  .login-card { padding: 32px 20px 24px; border-radius: 24px; }
+  .login-card { --cut: 16px; padding: 30px 20px 20px; }
+  .login-foot { margin: 20px -20px 0; padding: 10px 20px 0; }
+  .login-hud-top { top: 14px; right: 14px; }
+  .login-hud-bottom { bottom: 14px; left: 14px; }
 }
 
 /* ── 애니메이션 ─────────────────────────────
@@ -126,22 +172,28 @@
   50%      { opacity: .45; }
 }
 
-/* 오른쪽 위에 떠다니는 은은한 빛 */
+/* 화면을 가로지르는 사선 띠 (차콜 · 하늘색) — 천천히 흐름 */
 .login-page::after {
   content: "";
   position: fixed;
-  top: -12vmax; right: -12vmax;
-  width: 42vmax; aspect-ratio: 1;
+  top: -20vh; bottom: -20vh; right: 12vw;
+  width: min(34vw, 420px);
   z-index: -1;
   pointer-events: none;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--accent-glow) 0%, transparent 65%);
-  filter: blur(10px);
-  animation: orbDrift 14s ease-in-out infinite alternate;
+  background: linear-gradient(90deg,
+    var(--char) 0 34%, transparent 34% 40%,
+    var(--sky) 40% 70%, transparent 70% 76%,
+    rgba(169, 199, 236, .45) 76% 84%, transparent 84%);
+  transform: skewX(-22deg);
+  opacity: .9;
+  animation: bandDrift 12s ease-in-out infinite alternate;
 }
-@keyframes orbDrift {
-  0%   { transform: translate(0, 0) scale(1); }
-  100% { transform: translate(-6vmax, 5vmax) scale(1.12); }
+@keyframes bandDrift {
+  from { transform: skewX(-22deg) translateX(0); }
+  to   { transform: skewX(-22deg) translateX(-3vw); }
+}
+@media (max-width: 640px) {
+  .login-page::after { right: -16vw; width: 60vw; opacity: .5; }
 }
 
 /* 카드 등장 */

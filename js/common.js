@@ -283,25 +283,30 @@ export async function searchUsers(term, excludeUid) {
 // 레이아웃
 export function renderShell(active, me) {
   const items = [
-    { key: "home", href: "main.html", icon: "home", label: "홈" },
-    { key: "profile", href: "profile.html", icon: "user", label: "프로필" },
-    { key: "battle", href: "battle.html", icon: "ball", label: "배틀" },
+    { key: "home", href: "main.html", icon: "home", label: "홈", en: "HOME" },
+    { key: "profile", href: "profile.html", icon: "user", label: "프로필", en: "PROFILE" },
+    { key: "battle", href: "battle.html", icon: "ball", label: "배틀", en: "BATTLE" },
   ];
   const link = (it) =>
-    `<a class="nav-item ${active === it.key ? "active" : ""}" href="${it.href}" aria-label="${it.label}" ${active === it.key ? 'aria-current="page"' : ""}>${icon(it.icon)}<span class="nav-label">${it.label}</span></a>`;
-  const bell = `<button class="nav-item" type="button" data-noti aria-label="알림"><span class="nav-ic">${icon("bell")}<span class="nav-badge" hidden></span></span><span class="nav-label">알림</span></button>`;
+    `<a class="nav-item ${active === it.key ? "active" : ""}" href="${it.href}" aria-label="${it.label}" ${active === it.key ? 'aria-current="page"' : ""}>${icon(it.icon)}<span class="nav-label"><small>${it.en}</small>${it.label}</span></a>`;
+  const bellIc = `<span class="nav-ic">${icon("bell")}<span class="nav-badge" hidden></span></span>`;
+  const bell = `<button class="nav-item" type="button" data-noti aria-label="알림">${bellIc}<span class="nav-label"><small>NOTICE</small>알림</span></button>`;
 
+  // 상단 바 (id는 기존 그대로 #sidebar)
   const side = $("#sidebar");
   if (side) {
     side.innerHTML = `
-      <a class="brand" href="main.html" aria-label="${APP_NAME} 홈"><img class="brand-logo" src="img/logo.svg" alt="${APP_NAME}"></a>
-      <nav class="side-nav">${items.map(link).join("")}${bell}</nav>
-      <div class="side-foot">
-        <a class="me-card" href="profile.html">
-          ${avatarHTML(me, "sm")}
-          <span class="nav-label me-meta"><b>${esc(me?.nickname || "알 수 없음")}</b><small>@${esc(me?.id || "")}</small></span>
-        </a>
-        <button class="nav-item" type="button" data-logout aria-label="로그아웃">${icon("logout")}<span class="nav-label">로그아웃</span></button>
+      <div class="topbar-inner">
+        <a class="brand" href="main.html" aria-label="${APP_NAME} 홈"><img class="brand-logo" src="img/logo.svg" alt="${APP_NAME}"></a>
+        <nav class="top-nav" aria-label="메인 메뉴">${items.map(link).join("")}</nav>
+        <div class="top-right">
+          <button class="icon-btn top-bell" type="button" data-noti aria-label="알림">${bellIc}</button>
+          <a class="me-card" href="profile.html">
+            ${avatarHTML(me, "xs")}
+            <span class="me-meta"><b>${esc(me?.nickname || "알 수 없음")}</b><small>@${esc(me?.id || "")}</small></span>
+          </a>
+          <button class="icon-btn top-logout" type="button" data-logout aria-label="로그아웃">${icon("logout")}</button>
+        </div>
       </div>`;
   }
   const bottom = $("#bottomnav");
