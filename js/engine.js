@@ -205,10 +205,13 @@ const CHARGE_POWER_MULT = 1.5;
 
 // 구멍파기: 땅속에 있는 포켓몬이 지진류(hitsUnderground)에 맞으면 최종 데미지 배율
 const UNDERGROUND_HIT_MULT = 2;
+// 공중날기: 하늘에 있는 포켓몬이 번개류(hitsAirborne)에 맞으면 최종 데미지 배율
+const AIRBORNE_HIT_MULT = 2;
 
 // 고스트다이브류 1턴째(사라질 때) 로그
 function diveMessage(name, moveData) {
   if (moveData.dig) return `${name}${josa(name, "은는")} 땅속으로 파고들었다!`;
+  if (moveData.fly) return `${name}${josa(name, "은는")} 하늘 높이 날아올랐다!`;
   if (moveData.bounce) return `${name}${josa(name, "은는")} 높이 뛰어올랐다!`;
   return `${name}${josa(name, "은는")} 어디론가 사라졌다!`;
 }
@@ -225,6 +228,11 @@ function bodyPressRawDamage(power, attacker, defender, selfDefMult, defMult, typ
 // 구멍파기로 땅속에 있는 상대에게 이 기술이 닿는지
 function hitsUnderground(defender, moveData) {
   return !!(defender?.ghostDive?.underground && moveData.hitsUnderground);
+}
+
+// 공중날기로 하늘에 있는 상대에게 이 기술이 닿는지
+function hitsAirborne(defender, moveData) {
+  return !!(defender?.ghostDive?.airborne && moveData.hitsAirborne);
 }
 
 // 충전 효과를 받는 기술인지 (사용한 다음 라운드의 전기 공격 기술)
@@ -881,13 +889,14 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
     const attackerName = currentAttacker.name ?? "포켓몬";
     log.push(`${attackerName}의 ${moveSlot.name}!`);
     log.push("그러나 실패했다!");
-  } else if ((moveData.ghostDive || moveData.dig) && !diving) {
-    // 고스트다이브/구멍파기/뛰어오르기 1턴째: 공격하지 않고 사라짐. 다음 내 턴에 같은 기술로 강제 공격.
+  } else if ((moveData.ghostDive || moveData.dig || moveData.fly) && !diving) {
+    // 고스트다이브/구멍파기/공중날기/뛰어오르기 1턴째: 공격하지 않고 사라짐. 다음 내 턴에 같은 기술로 강제 공격.
     // 구멍파기(underground)는 땅속에 있는 동안 지진류(hitsUnderground)에는 맞음
+    // 공중날기(airborne)는 하늘에 있는 동안 번개류(hitsAirborne)에는 맞음
     const attackerName = currentAttacker.name ?? "포켓몬";
     log.push(`${attackerName}의 ${moveSlot.name}!`);
     log.push(diveMessage(attackerName, moveData));
-    currentAttacker = { ...currentAttacker, ghostDive: { moveIdx, underground: !!moveData.dig } };
+    currentAttacker = { ...currentAttacker, ghostDive: { moveIdx, underground: !!moveData.dig, airborne: !!moveData.fly } };
     entries[myKey][activeIdx[myKey]] = currentAttacker;
   } else if (moveData.spikyShield || moveData.defend) {
     // 방어류(니들가드/방어/판별): 상대의 다음 행동 하나에만 유지 (막으면 소모, 피격되지 않으면 사라짐).
@@ -1031,8 +1040,8 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
       update[`${myKey}_pending_switch`] = true;
       directPendingSides.add(myKey);
     }
-  } else if (defender.ghostDive && targetsOpponent(moveData) && !hitsUnderground(defender, moveData)) {
-    // 상대가 고스트다이브/구멍파기로 사라져 있으면 상대를 노리는 기술은 반드시 빗나감 (땅속이면 지진류는 맞음)
+  } else if (defender.ghostDive && targetsOpponent(moveData) && !hitsUnderground(defender, moveData) && !hitsAirborne(defender, moveData)) {
+    // 상대가 고스트다이브/구멍파기/공중날기로 사라져 있으면 상대를 노리는 기술은 반드시 빗나감 (땅속이면 지진류, 하늘이면 번개류는 맞음)
     const attackerName = currentAttacker.name ?? "포켓몬";
     const defenderName = defender.name ?? "포켓몬";
     log.push(`${attackerName}의 ${moveSlot.name}!`);
@@ -1132,7 +1141,8 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
             ? multiHit.min + Math.floor(Math.random() * (multiHit.max - multiHit.min + 1))
             : 1;
           const screenMult = updatedDefender.screen ? SCREEN_DAMAGE_MULT : 1; // 빛의장막/리플렉터
-          const undergroundMult = hitsUnderground(defender, moveData) ? UNDERGROUND_HIT_MULT : 1; // 땅속의 상대에게 지진류
+          const undergroundMult = hitsUnderground(defender, moveData) ? UNDERGROUND_HIT_MULT
+            : hitsAirborne(defender, moveData) ? AIRBORNE_HIT_MULT : 1; // 땅속의 상대에게 지진류 / 하늘의 상대에게 번개류
           let newHp = updatedDefender.hp;
           let dmg = 0; // 이번 기술로 준 총 데미지
           let hits = 0;
@@ -1580,7 +1590,7 @@ export function switchPokemon(room, myKey, targetIdx) {
 
   if (!target || target.hp <= 0) return fail("쓰러진 포켓몬"); // 쓰러진 포켓몬으론 못 나감
   if (!pendingSwitch && targetIdx === activeIdx[myKey]) return fail("이미 출전 중"); // 이미 나가 있는 포켓몬
-  if (!pendingSwitch && myArr[activeIdx[myKey]]?.ghostDive) return fail("사라진 상태(고스트다이브/구멍파기)에서는 교체 불가");
+  if (!pendingSwitch && myArr[activeIdx[myKey]]?.ghostDive) return fail("사라진 상태(고스트다이브/구멍파기/공중날기)에서는 교체 불가");
   const trap = myArr[activeIdx[myKey]]?.trap;
   if (!pendingSwitch && trap) return fail(`${trap.name}에 갇혀 있어 교체 불가`);
   if (!pendingSwitch && isRecharging(myArr[activeIdx[myKey]], room.round_no ?? 1)) return fail("반동으로 움직일 수 없어 교체 불가");
