@@ -402,7 +402,7 @@ function renderBenchSide(dataKey, uiKey, room) {
   const pendingSwitch = !!room[`${dataKey}_pending_switch`];
   const anyonePending = !!room.p1_pending_switch || !!room.p2_pending_switch;
 
-  const canForcedSwitch = myKey === dataKey && pendingSwitch && !actionInFlight;
+  const canForcedSwitch = myKey === dataKey && pendingSwitch && !actionInFlight && !boardPlaying();
   const canUTurnSwitch = myKey === dataKey && uTurnPick !== null && canChoose(room);
   const canVoluntarySwitch =
     myKey === dataKey &&
@@ -806,6 +806,11 @@ function renderTurn(room) {
 
   const pendingSides = ["p1", "p2"].filter((s) => room[`${s}_pending_switch`]);
   if (pendingSides.length > 0) {
+    // 공격/쓰러짐 연출이 다 끝난 뒤에 교체 문구를 띄움 (끝나면 processBoardQueue가 다시 그려줌)
+    if (boardPlaying()) {
+      el.innerText = "";
+      return;
+    }
     const myKey = slotKey(mySlot);
     if (myKey && pendingSides.includes(myKey)) {
       el.innerText = "교체할 포켓몬을 선택!";
