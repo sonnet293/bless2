@@ -829,6 +829,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
   let moveConnected = false; // 이번 기술이 상대에게 명중했는지 (빗나감/회피/방어/사라짐/타입 무효가 아님) - 유턴류 교체 판정용
   let guardSucceeded = false; // 이번에 방어류 기술이 성공했는지 (연속 사용 판정용)
   let moveMissed = false; // 이번 기술이 빗나갔는지 (명중 실패/회피/사라진 상대) - 분함의발구르기용
+  let moveFailed = false; // 이번 기술이 실패했는지 (그러나 실패했다/상대의 방어류에 막힘/변화기 효과 불발 등) - 분함의발구르기용
   const defGuard = activeGuard(defender);
 
   let blocked = false;
@@ -889,6 +890,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
     const attackerName = currentAttacker.name ?? "포켓몬";
     log.push(`${attackerName}의 ${moveSlot.name}!`);
     log.push("그러나 실패했다!");
+    moveFailed = true;
   } else if ((moveData.ghostDive || moveData.dig || moveData.fly) && !diving) {
     // 고스트다이브/구멍파기/공중날기/뛰어오르기 1턴째: 공격하지 않고 사라짐. 다음 내 턴에 같은 기술로 강제 공격.
     // 구멍파기(underground)는 땅속에 있는 동안 지진류(hitsUnderground)에는 맞음
@@ -914,6 +916,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
         : `${attackerName}${josa(attackerName, "은는")} 방어 태세에 들어갔다!`);
     } else {
       log.push("그러나 실패했다!");
+      moveFailed = true;
     }
   } else if (moveData.lightScreen) {
     // 빛의장막/리플렉터: 사용한 포켓몬만 5라운드 동안 받는 데미지 25% 감소. 둘은 중첩되지 않음.
@@ -921,6 +924,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
     log.push(`${attackerName}의 ${moveSlot.name}!`);
     if (currentAttacker.screen) {
       log.push("그러나 실패했다!");
+      moveFailed = true;
     } else {
       currentAttacker = { ...currentAttacker, screen: { name: moveSlot.name, appliedTurn: currentTurn, expireTurn: currentTurn + SCREEN_TURNS } };
       entries[myKey][activeIdx[myKey]] = currentAttacker;
@@ -932,6 +936,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
     log.push(`${attackerName}의 ${moveSlot.name}!`);
     if (currentAttacker.amulet) {
       log.push("그러나 실패했다!");
+      moveFailed = true;
     } else {
       currentAttacker = { ...currentAttacker, amulet: { expireTurn: currentTurn + AMULET_TURNS } };
       entries[myKey][activeIdx[myKey]] = currentAttacker;
@@ -943,6 +948,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
     log.push(`${attackerName}의 ${moveSlot.name}!`);
     if (currentAttacker.aquaRing) {
       log.push("그러나 실패했다!");
+      moveFailed = true;
     } else {
       currentAttacker = { ...currentAttacker, aquaRing: true };
       entries[myKey][activeIdx[myKey]] = currentAttacker;
@@ -956,6 +962,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
     const key = `${oppKey}_future_sight`;
     if (room[key]) {
       log.push("그러나 실패했다!");
+      moveFailed = true;
     } else {
       update[key] = {
         name: moveSlot.name,
@@ -974,6 +981,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
     const key = `${myKey}_wish`;
     if (room[key]) {
       log.push("그러나 실패했다!");
+      moveFailed = true;
     } else {
       update[key] = { name: attackerName, turn: currentTurn + 1 };
       log.push(`${attackerName}${josa(attackerName, "은는")} 소원을 빌었다!`);
@@ -992,6 +1000,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
       events.push({ logIndex: log.length - 1, type: "heal", side: myKey, hp: currentAttacker.hp });
     } else {
       log.push(`그러나 ${attackerName}의 체력은 가득 차 있다!`);
+      moveFailed = true;
     }
     if (moveData.effect.removeFlying) {
       const roost = applyRoost(currentAttacker, currentTurn);
@@ -1004,12 +1013,14 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
     const attackerName = currentAttacker.name ?? "포켓몬";
     log.push(`${attackerName}의 ${moveSlot.name}!`);
     log.push("그러나 실패했다!");
+    moveFailed = true;
   } else if (defGuard && !defGuard.spiky && moveData.power > 0 && !breaksProtection) {
     // 상대의 방어/판별: 공격 기술을 막고 방어 상태 소모 (변화기는 막지 않음)
     const attackerName = currentAttacker.name ?? "포켓몬";
     const defenderName = defender.name ?? "포켓몬";
     log.push(`${attackerName}의 ${moveSlot.name}!`);
     log.push(`${defenderName}${josa(defenderName, "은는")} 공격으로부터 몸을 지켰다!`);
+    moveFailed = true;
     entries[oppKey][activeIdx[oppKey]] = { ...defender, guard: null };
   } else if (defGuard?.spiky && targetsOpponent(moveData) && !breaksProtection) {
     // 상대의 니들가드: 상대를 노리는 기술(공격기/변화기)을 막고(방패 소모), 사용한 쪽이 자기 최대 체력의 1/8 데미지
@@ -1017,6 +1028,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
     const defenderName = defender.name ?? "포켓몬";
     log.push(`${attackerName}의 ${moveSlot.name}!`);
     log.push(`${defenderName}${josa(defenderName, "은는")} 몸을 지켰다!`);
+    moveFailed = true;
     entries[oppKey][activeIdx[oppKey]] = { ...defender, guard: null };
 
     const spikeDmg = Math.max(1, Math.floor((currentAttacker.maxHp ?? currentAttacker.hp) / 8));
@@ -1116,7 +1128,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
           if (moveData.eruption) power = eruptionPower(power, attacker);
           // 베놈쇼크: 상대가 독 상태면 위력 1.5배
           if (moveData.venomShock && defender.status === "독") power = Math.round(power * VENOM_SHOCK_MULT);
-          // 분함의발구르기: 직전 라운드에 쓴 기술이 빗나갔으면 위력 1.5배
+          // 분함의발구르기: 직전 라운드에 쓴 기술이 빗나갔거나/실패했거나/행동이 저지됐으면(도발류 포함) 위력 1.5배
           if (moveData.stomping && attacker.missedRound === currentTurn - 1) power = Math.round(power * CONDITIONAL_POWER_MULT);
           // 객기: 자신이 독/마비/화상 상태면 위력 1.5배
           if (moveData.guts && GUTS_STATUSES.includes(attacker.status)) power = Math.round(power * CONDITIONAL_POWER_MULT);
@@ -1245,6 +1257,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
             events.push({ logIndex: log.length - 1, type: "heal", side: myKey, hp: currentAttacker.hp });
           } else {
             log.push(`그러나 ${attackerName}의 체력은 가득 차 있다!`);
+            moveFailed = true;
           }
         }
 
@@ -1274,6 +1287,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
             effectBlocked = typeMult === 0 || updatedDefender.hp <= 0;
           } else if ((moveData.typeImmune && typeMult === 0) || (moveData.poisonPowder && pokemonTypes(updatedDefender).includes("풀"))) {
             effectBlocked = true;
+            moveFailed = true;
             log.push(`${defenderName}에게는 효과가 없는 듯하다...`);
           }
         }
@@ -1290,6 +1304,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
               const statusResult = applyStatus(updatedDefender, statusName, currentTurn);
               updatedDefender = statusResult.pokemon;
               if (statusResult.message && (statusResult.applied || !isDamaging)) log.push(statusResult.message);
+              if (!statusResult.applied && !isDamaging) moveFailed = true; // 변화기: 이미 상태이상/면역/신비의부적으로 불발
               // 상태이상이 걸린 그 로그 줄에서 바로 이름 옆 [상태] 표시를 갱신하도록 연출 이벤트를 남김
               if (statusResult.applied) {
                 events.push({ logIndex: log.length - 1, type: "status", side: oppKey, status: updatedDefender.status });
@@ -1299,7 +1314,10 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
             const volName = moveData.effect.volatile;
             const dn = updatedDefender.name ?? "포켓몬";
             if (updatedDefender.volatiles?.[volName]) {
-              if (!isDamaging) log.push(`${dn}${josa(dn, "은는")} 이미 ${volName} 상태다!`);
+              if (!isDamaging) {
+                log.push(`${dn}${josa(dn, "은는")} 이미 ${volName} 상태다!`);
+                moveFailed = true;
+              }
             } else {
               updatedDefender = applyVolatile(updatedDefender, volName);
               log.push(`${dn}${josa(dn, "은는")} ${volName} 상태가 되었다!`);
@@ -1324,6 +1342,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
         if (moveData.taunt) {
           if (updatedDefender.taunt && currentTurn <= updatedDefender.taunt.expireTurn) {
             log.push("그러나 실패했다!");
+            moveFailed = true;
           } else {
             updatedDefender = { ...updatedDefender, taunt: { startTurn: currentTurn + 1, expireTurn: currentTurn + TAUNT_TURNS } };
             log.push(`${defenderName}${josa(defenderName, "은는")} 도발에 넘어갔다!`);
@@ -1336,6 +1355,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
             log.push(`${defenderName}에게는 효과가 없는 듯하다...`);
           } else if (updatedDefender.leechSeed) {
             log.push("그러나 실패했다!");
+            moveFailed = true;
           } else {
             updatedDefender = { ...updatedDefender, leechSeed: { side: myKey, turn: currentTurn } };
             log.push(`${defenderName}의 몸에 씨를 심었다!`);
@@ -1376,6 +1396,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
             .filter((i) => i >= 0);
           if (benchIdxs.length === 0) {
             log.push("그러나 실패했다!");
+            moveFailed = true;
           } else {
             const targetIdx = benchIdxs[Math.floor(Math.random() * benchIdxs.length)];
             log.push(`${defenderName}${josa(defenderName, "은는")} 강제로 돌아갔다!`);
@@ -1432,8 +1453,8 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
     }
   }
 
-  // 분함의발구르기: 빗나간 라운드를 기록 (다음 라운드에 위력 판정)
-  if (moveMissed) {
+  // 분함의발구르기: 빗나갔거나, 실패했거나, 행동이 저지된(풀죽음/얼음/마비/혼란 자해/파괴광선 반동 등) 라운드를 기록 (다음 라운드에 위력 판정)
+  if (moveMissed || moveFailed || blocked) {
     const cur = entries[myKey][activeIdx[myKey]];
     entries[myKey][activeIdx[myKey]] = { ...cur, missedRound: currentTurn };
   }
@@ -1685,10 +1706,15 @@ function cannotActMessage(room, side, choice) {
 }
 
 // side의 행동을 건너뛰고(행동한 것으로 치고) 턴을 넘긴다. 후공이면 라운드 종료 처리까지 진행됨.
-function skipAction(room, side, message) {
+// moveBlocked: 고른 기술을 못 쓰게 된 경우(도발/지옥찌르기 등) -> 분함의발구르기용으로 이번 라운드를 기록
+function skipAction(room, side, message, moveBlocked = false) {
   const oppKey = side === "p1" ? "p2" : "p1";
   const entries = { p1: [...(room.p1_entry ?? [])], p2: [...(room.p2_entry ?? [])] };
   const activeIdx = { p1: room.p1_active_idx ?? 0, p2: room.p2_active_idx ?? 0 };
+  if (moveBlocked) {
+    const cur = entries[side][activeIdx[side]];
+    if (cur) entries[side][activeIdx[side]] = { ...cur, missedRound: room.round_no ?? 1 };
+  }
   const log = [...(room.battle_log ?? [])];
   const events = [...(room.battle_event_log ?? [])];
   if (message) log.push(message);
@@ -1753,7 +1779,7 @@ export function resolveRound(room, choices) {
       result = skipAction(state, side, null);
     } else {
       const verdict = runChoice(state, side, choices[side]);
-      result = verdict.ok ? verdict.update : skipAction(state, side, cannotActMessage(state, side, choices[side]));
+      result = verdict.ok ? verdict.update : skipAction(state, side, cannotActMessage(state, side, choices[side]), choices[side].kind === "move");
     }
     Object.assign(update, result);
     state = { ...state, ...result };
