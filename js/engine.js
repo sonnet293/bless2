@@ -1574,6 +1574,18 @@ function switchIn(room, myKey, entries, activeIdx, targetIdx, log, events, updat
   if (prevPkmn) myArr[prevIdx] = clearOnSwitchOut(prevPkmn);
   activeIdx[myKey] = targetIdx;
 
+  // 회오리불꽃류는 건 쪽 포켓몬이 필드를 떠나면(교체/유턴/강제 교체/쓰러진 뒤 교체) 상대의 교체 불가 상태도 풀림
+  const oppKey = myKey === "p1" ? "p2" : "p1";
+  const oppArr = entries[oppKey];
+  const oppPkmn = oppArr?.[activeIdx[oppKey]];
+  if (oppPkmn?.trap) {
+    oppArr[activeIdx[oppKey]] = { ...oppPkmn, trap: null };
+    if (oppPkmn.hp > 0) {
+      const on = oppPkmn.name ?? "포켓몬";
+      log.push(`${on}${josa(on, "은는")} ${oppPkmn.trap.name}에서 벗어났다!`);
+    }
+  }
+
   update[`${myKey}_active_idx`] = targetIdx;
   update[`${myKey}_ranks`] = defaultRanks(); // 교체하면 랭크 초기화
 
