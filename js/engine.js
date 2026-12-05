@@ -1325,6 +1325,14 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
           }
         }
 
+        // 엄니류(effect.flinch): 상태이상과 별개로 독립 판정하는 풀죽음 확률
+        if (moveData.effect?.flinch && !effectBlocked && Math.random() < moveData.effect.flinch
+            && !updatedDefender.volatiles?.["풀죽음"]) {
+          const dn = updatedDefender.name ?? "포켓몬";
+          updatedDefender = applyVolatile(updatedDefender, "풀죽음");
+          log.push(`${dn}${josa(dn, "은는")} 풀죽음 상태가 되었다!`);
+        }
+
         // 지옥찌르기: 맞은 상대는 다음 라운드부터 THROAT_CHOP_TURNS 라운드간 소리 기술 사용 불가 (걸려 있으면 기간 갱신)
         if (moveData.throatChop && typeMult > 0 && updatedDefender.hp > 0) {
           updatedDefender = { ...updatedDefender, throatChop: { startTurn: currentTurn + 1, expireTurn: currentTurn + THROAT_CHOP_TURNS } };
