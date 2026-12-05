@@ -426,10 +426,22 @@ function futureSightDamage(fs, defender, weatherType) {
   return { dmg: Math.max(0, Math.round(rawDamage * screenMult)), typeMult };
 }
 
+// 라운드 종료 시 양쪽 출전 포켓몬의 풀죽음 해제
+function clearFlinch(entries, activeIdx) {
+  for (const side of ["p1", "p2"]) {
+    const pkmn = entries[side]?.[activeIdx[side]];
+    if (!pkmn?.volatiles?.["풀죽음"]) continue;
+    const { "풀죽음": _flinch, ...volatiles } = pkmn.volatiles;
+    entries[side][activeIdx[side]] = { ...pkmn, volatiles };
+  }
+}
+
 function buildTurnAdvanceUpdate(room, entries, activeIdx, currentTurn, log, events, alreadyPendingSides = new Set(), weather = room.weather ?? null) {
   const update = {};
 
   if (alreadyPendingSides.size > 0) {
+    // 누가 쓰러져 교체 대기가 되면 남은 행동은 취소되고 라운드가 끝나므로 풀죽음도 여기서 해제
+    clearFlinch(entries, activeIdx);
     update.battle_turn = null;
     return update;
   }
@@ -438,6 +450,9 @@ function buildTurnAdvanceUpdate(room, entries, activeIdx, currentTurn, log, even
     update.battle_turn = room.battle_turn === "p1" ? "p2" : "p1";
     return update;
   }
+
+  // 풀죽음: 그 라운드에만 유효 (이미 행동한 뒤에 걸렸으면 아무 효과 없이 사라짐)
+  clearFlinch(entries, activeIdx);
 
   // 미래예지: 예약된 라운드가 됐으면(교체 대기로 라운드 종료가 건너뛰어졌으면 그다음 라운드 종료에) 지금 필드의 포켓몬을 공격
   for (const side of ["p1", "p2"]) {
@@ -1282,6 +1297,8 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
         //   · typeImmune(전기자석파): 타입상 효과가 없으면 실패
         //   · poisonPowder(가루 기술): 풀 타입에게는 효과 없음
         let effectBlocked = false;
+        // 풀죽음은 이번 라운드에 아직 행동하지 않은 상대에게만 의미가 있음 (본가처럼 후공이면 걸리지 않음)
+        const defenderActed = room.round_first != null && room.round_first !== myKey;
         if (moveData.effect && (moveData.effect.status || moveData.effect.triAttack || moveData.effect.volatile)) {
           if (isDamaging) {
             effectBlocked = typeMult === 0 || updatedDefender.hp <= 0;
@@ -1310,7 +1327,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
                 events.push({ logIndex: log.length - 1, type: "status", side: oppKey, status: updatedDefender.status });
               }
             }
-          } else if (moveData.effect.volatile) {
+          } else if (moveData.effect.volatile && !(moveData.effect.volatile === "풀죽음" && defenderActed)) {
             const volName = moveData.effect.volatile;
             const dn = updatedDefender.name ?? "포켓몬";
             if (updatedDefender.volatiles?.[volName]) {
@@ -1326,7 +1343,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
         }
 
         // 엄니류(effect.flinch): 상태이상과 별개로 독립 판정하는 풀죽음 확률
-        if (moveData.effect?.flinch && !effectBlocked && Math.random() < moveData.effect.flinch
+        if (moveData.effect?.flinch && !effectBlocked && !defenderActed && Math.random() < moveData.effect.flinch
             && !updatedDefender.volatiles?.["풀죽음"]) {
           const dn = updatedDefender.name ?? "포켓몬";
           updatedDefender = applyVolatile(updatedDefender, "풀죽음");
