@@ -271,7 +271,6 @@ export const MOVES = {
   "바위깨기":   { power: 30, type: "바위", accuracy: 80,  alwaysHit: false, effect: null,
                   rank: { targetDef: -1, turns: 3 } },
   "파워젬":     { power: 50, type: "바위", accuracy: 100,  alwaysHit: false, effect: null },
-  "록블라스트": { power: 40, type: "바위", accuracy: 90,  alwaysHit: false, effect: null },
   "록커트": { power: 0, type: "바위", accuracy: 100,  alwaysHit: true, effect: null, rank: { spd: 2, turns: 2 } },
   "원시의힘":   { power: 40, type: "바위", accuracy: 100, alwaysHit: false, effect: null,
                   rank: { chance: 0.1, atk: 1, def: 1, spd: 1, turns: 3 } },
