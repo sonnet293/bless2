@@ -1580,10 +1580,6 @@ function switchIn(room, myKey, entries, activeIdx, targetIdx, log, events, updat
   const oppPkmn = oppArr?.[activeIdx[oppKey]];
   if (oppPkmn?.trap) {
     oppArr[activeIdx[oppKey]] = { ...oppPkmn, trap: null };
-    if (oppPkmn.hp > 0) {
-      const on = oppPkmn.name ?? "포켓몬";
-      log.push(`${on}${josa(on, "은는")} ${oppPkmn.trap.name}에서 벗어났다!`);
-    }
   }
 
   update[`${myKey}_active_idx`] = targetIdx;
@@ -1598,6 +1594,10 @@ function switchIn(room, myKey, entries, activeIdx, targetIdx, log, events, updat
   log.push(`${pName}${josa(pName, "은는")} ${dn}${josa(dn, "을를")} 내보냈다!`);
   // 들어온 시점의 HP/상태를 함께 남겨서, 클라이언트가 이후 피격 결과(최종 HP)를 미리 보여주지 않게 함
   events.push({ logIndex: log.length - 1, type: "switch", side: myKey, idx: targetIdx, hp: target.hp, status: target.status ?? null });
+  if (oppPkmn?.trap && oppPkmn.hp > 0) {
+    const on = oppPkmn.name ?? "포켓몬";
+    log.push(`${on}${josa(on, "은는")} ${oppPkmn.trap.name}에서 벗어났다!`);
+  }
 
   // 장판(스텔스록/독압정) 효과 적용
   const myField = room[`${myKey}_field`] ?? defaultField();
