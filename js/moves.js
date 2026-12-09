@@ -179,7 +179,7 @@ export const MOVES = {
                       effect: { chance: 1, status: "마비" }, poisonPowder: true },
   "꽃잎댄스":       { power: 60, type: "풀", accuracy: 100, alwaysHit: false, effect: null,
                       outrage: { confusion: true, minTurn: 2, maxTurn: 3, powers: [60, 45, 30] } },
-  "니들가드":       { power: 0,  type: "풀", accuracy: 100, alwaysHit: true,  targetSelf: true, effect: null, spikyShield: true },
+  "니들가드":       { power: 0,  type: "풀", accuracy: 100, alwaysHit: true,  targetSelf: true, effect: null, spikyShield: true, priority: 4 },
   "리프블레이드":   { power: 50, type: "풀", accuracy: 100, alwaysHit: false, effect: null, highCrit: true },
   "우드혼":         { power: 45, type: "풀", accuracy: 100, alwaysHit: false, effect: { drain: 0.15 } },
   "사과산":         { power: 50, type: "풀", accuracy: 100, alwaysHit: false, effect: null,
