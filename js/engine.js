@@ -337,8 +337,8 @@ function expireUnusedGuard(entries, activeIdx, side, log) {
   log.push(`${n}의 ${pkmn.guard.name}${josa(pkmn.guard.name, "이가")} 풀렸다!`);
 }
 
-// 도발: 걸린 다음 라운드부터 2라운드간 공격 기술(power>0)만 사용 가능. taunt: { startTurn, expireTurn }
-const TAUNT_TURNS = 2;
+// 도발: 걸린 다음 라운드부터 3라운드간 공격 기술(power>0)만 사용 가능. taunt: { startTurn, expireTurn }
+const TAUNT_TURNS = 3;
 
 export function isTaunted(pokemon, currentTurn) {
   const taunt = pokemon?.taunt;
