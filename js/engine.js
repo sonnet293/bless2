@@ -1379,12 +1379,14 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
         }
 
         // 도발: 다음 라운드부터 TAUNT_TURNS 라운드간 공격 기술만 사용 가능. 이미 걸려 있으면 실패.
+        // 상대가 이번 라운드에 아직 행동하지 않았으면 이번 라운드의 행동부터 막는다.
         if (moveData.taunt) {
           if (updatedDefender.taunt && currentTurn <= updatedDefender.taunt.expireTurn) {
             log.push("그러나 실패했다!");
             moveFailed = true;
           } else {
-            updatedDefender = { ...updatedDefender, taunt: { startTurn: currentTurn + 1, expireTurn: currentTurn + TAUNT_TURNS } };
+            const startTurn = defenderActed ? currentTurn + 1 : currentTurn;
+            updatedDefender = { ...updatedDefender, taunt: { startTurn, expireTurn: currentTurn + TAUNT_TURNS } };
             log.push(`${defenderName}${josa(defenderName, "은는")} 도발에 넘어갔다!`);
           }
         }
