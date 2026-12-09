@@ -5,7 +5,7 @@ export const MOVES = {
   // ───── 랭크 전용 기술 ─────
   "칼춤":     { power: 0, type: "노말", accuracy: 100, alwaysHit: true, effect: null,
                 rank: { atk: 2, turns: 3 } },
-  "코튼가드": { power: 0, type: "노말", accuracy: 100, alwaysHit: true, effect: null,
+  "코튼가드": { power: 0, type: "풀", accuracy: 100, alwaysHit: true, effect: null,
                 rank: { def: 3, turns: 3 } },
   "고속이동": { power: 0, type: "노말", accuracy: 100, alwaysHit: true, effect: null,
                 rank: { spd: 2, turns: 3 } },
