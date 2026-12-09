@@ -6,7 +6,7 @@ export const MOVES = {
   "칼춤":     { power: 0, type: "노말", accuracy: 100, alwaysHit: true, effect: null,
                 rank: { atk: 2, turns: 3 } },
   "코튼가드": { power: 0, type: "노말", accuracy: 100, alwaysHit: true, effect: null,
-                rank: { def: 2, turns: 3 } },
+                rank: { def: 3, turns: 3 } },
   "고속이동": { power: 0, type: "노말", accuracy: 100, alwaysHit: true, effect: null,
                 rank: { spd: 2, turns: 3 } },
   "명상":     { power: 0, type: "에스퍼", accuracy: 100, alwaysHit: true, effect: null,
