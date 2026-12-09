@@ -169,6 +169,10 @@ function rollEvasion(attacker, defender, defenderRanks, currentTurn) {
 }
 
 // 연속자르기: 최대 위력과 누적 상한 (30 -> 40 -> 50)
+// 마지막일침(lastSting): 상대를 쓰러뜨리면 자신의 공격 랭크 상승량 / 지속 라운드
+const LAST_STING_ATK_RANK = 3;
+const LAST_STING_RANK_TURNS = 3;
+
 const FURY_CUTTER_MAX_POWER = 50;
 const FURY_CUTTER_MAX_STACK = 2;
 
@@ -774,7 +778,7 @@ export function initRound(room) {
   });
 }
 
-// uTurnIdx: 유턴류 기술(uTurn)로 공격 후 교체해 들어갈 벤치 포켓몬 번호. 살아 있는 벤치가 있으면 필수.
+// uTurnIdx: 유턴류 기술(uTurn)/배턴터치(batonPass)로 교체해 들어갈 벤치 포켓몬 번호. 살아 있는 벤치가 있으면 필수.
 export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
   if (room.battle_winner) return fail("이미 끝난 배틀");
   if (room.battle_turn !== myKey) return fail("내 턴이 아님");
@@ -820,7 +824,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
 
   // 유턴: 공격과 교체가 한 세트. 교체할 수 있는 벤치가 있으면 교체 대상을 함께 받아야 함.
   const myBenchAlive = entries[myKey].some((p, i) => i !== activeIdx[myKey] && p && p.hp > 0);
-  if (moveData.uTurn && myBenchAlive && !recharging) {
+  if ((moveData.uTurn || moveData.batonPass) && myBenchAlive && !recharging) {
     const t = entries[myKey][uTurnIdx];
     if (!Number.isInteger(uTurnIdx) || uTurnIdx === activeIdx[myKey] || !t || t.hp <= 0) return fail("유턴 교체 대상이 올바르지 않음");
   }
@@ -841,6 +845,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
   const update = {};
   const directPendingSides = new Set(); // 이번 행동으로 쓰러져 교체 대기가 된 쪽 (반동기로 양쪽 모두 쓰러질 수 있음)
   let furyCutterHit = false; // 이번 연속자르기가 실제로 맞았는지
+  let batonPassReady = false; // 배턴터치가 성공해서 교체할 차례인지
   let moveConnected = false; // 이번 기술이 상대에게 명중했는지 (빗나감/회피/방어/사라짐/타입 무효가 아님) - 유턴류 교체 판정용
   let guardSucceeded = false; // 이번에 방어류 기술이 성공했는지 (연속 사용 판정용)
   let moveMissed = false; // 이번 기술이 빗나갔는지 (명중 실패/회피/사라진 상대) - 분함의발구르기용
@@ -968,6 +973,16 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
       currentAttacker = { ...currentAttacker, aquaRing: true };
       entries[myKey][activeIdx[myKey]] = currentAttacker;
       log.push(`${attackerName}${josa(attackerName, "은는")} 물의 베일을 둘렀다!`);
+    }
+  } else if (moveData.batonPass) {
+    // 배턴터치: 벤치 포켓몬과 교체하고, 들어오는 포켓몬이 랭크 변화를 그대로 이어받음 (교체는 아래 유턴 처리와 같은 자리에서)
+    const attackerName = currentAttacker.name ?? "포켓몬";
+    log.push(`${attackerName}의 ${moveSlot.name}!`);
+    if (!myBenchAlive || !Number.isInteger(uTurnIdx)) {
+      log.push("그러나 실패했다!");
+      moveFailed = true;
+    } else {
+      batonPassReady = true;
     }
   } else if (moveData.futureSight) {
     // 미래예지: 지금은 공격하지 않고 상대 진영에 예약. FUTURE_SIGHT_DELAY 라운드 뒤 라운드 종료 시
@@ -1389,6 +1404,17 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
 
         entries[oppKey][activeIdx[oppKey]] = updatedDefender;
 
+        // 마지막일침: 이 기술로 상대를 쓰러뜨리면 자신의 공격 LAST_STING_ATK_RANK랭크 상승 (로그는 "쓰러졌다!" 다음에)
+        let lastStingMessage = null;
+        if (moveData.lastSting && isDamaging && typeMult > 0 && updatedDefender.hp <= 0 && (entries[myKey][activeIdx[myKey]]?.hp ?? 0) > 0) {
+          const oldValue = getEffectiveRank(myRanks, "atk", currentTurn);
+          const newValue = clampRank(oldValue + LAST_STING_ATK_RANK);
+          myRanks = { ...myRanks, atk: { value: newValue, expireTurn: currentTurn + LAST_STING_RANK_TURNS } };
+          update[`${myKey}_ranks`] = myRanks;
+          const an = entries[myKey][activeIdx[myKey]]?.name ?? "포켓몬";
+          lastStingMessage = buildRankChangeMessage(an, "공격", oldValue, newValue, true);
+        }
+
         // 랭크 변화. moves.js의 rank: { atk?, def?, spd?, targetAtk?, targetDef?, targetSpd?, turns, chance? }
         // 갱신 시점부터 turns만큼 다시 지속 시작.
         // 공격기는 타입상 효과가 없으면 랭크 변화도 없고, 상대가 쓰러졌으면 상대 랭크 변화는 생략
@@ -1446,6 +1472,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
           log.push(`${faint.name}${josa(faint.name, "은는")} 쓰러졌다!`);
           directPendingSides.add(oppKey);
         }
+        if (lastStingMessage) log.push(lastStingMessage);
 
         // 반동으로 자신이 쓰러진 경우 (상대가 먼저 전멸했으면 위에서 이미 승리 처리됨)
         const selfFaint = handleFaintSwitch(entries, myKey, activeIdx);
@@ -1533,8 +1560,10 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
   const pendingSides = new Set(directPendingSides);
 
   // 유턴: 상대에게 명중했을 때만 곧바로 교체. 빗나감/회피/방어/사라진 상대/타입 무효, 행동 저지, 내가 쓰러졌으면 교체 없음.
-  if (moveData.uTurn && moveConnected && myBenchAlive && Number.isInteger(uTurnIdx) && entries[myKey][activeIdx[myKey]].hp > 0) {
+  // 배턴터치: 성공했으면 교체하고, 교체 전 랭크 변화(남은 지속 라운드 포함)를 들어온 포켓몬이 이어받음.
+  if (((moveData.uTurn && moveConnected) || (moveData.batonPass && batonPassReady)) && myBenchAlive && Number.isInteger(uTurnIdx) && entries[myKey][activeIdx[myKey]].hp > 0) {
     const hazardFaint = switchIn(room, myKey, entries, activeIdx, uTurnIdx, log, events, update, true);
+    if (moveData.batonPass) update[`${myKey}_ranks`] = myRanks; // switchIn의 랭크 초기화를 되돌림
     if (hazardFaint.fainted) {
       log.push(`${hazardFaint.name}${josa(hazardFaint.name, "은는")} 쓰러졌다!`);
       if (hazardFaint.allFainted) {

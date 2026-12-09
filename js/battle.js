@@ -372,7 +372,7 @@ function renderMoveButtons(room) {
     btn.onclick = () => {
       playButtonSound();
       // 유턴류 기술: 교체할 수 있는 벤치가 있으면 먼저 교체 대상을 고르게 함 (같은 버튼을 다시 누르면 취소)
-      const canPivot = moveData?.uTurn && !diving && !recharging &&
+      const canPivot = (moveData?.uTurn || moveData?.batonPass) && !diving && !recharging &&
         (myPkmn.hp > 0) && room[`${myKey}_entry`].some((p, idx) => idx !== activeIdx && p && p.hp > 0);
       if (canPivot) {
         uTurnPick = uTurnPick === i ? null : i;
