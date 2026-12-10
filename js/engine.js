@@ -323,7 +323,8 @@ const TRAP_DAMAGE_RATIO = 1 / 16;
 const CURSE_COST_RATIO = 1 / 2;
 const CURSE_DAMAGE_RATIO = 1 / 4;
 
-// 방어류(방어/판별/니들가드): 상대의 다음 행동 하나에만 유지. 그 행동에 피격되지 않으면(막을 게 없었으면) 사라짐.
+// 방어류(방어/판별/니들가드): 사용한 라운드 안에서만 유효. 상대의 행동 하나를 막거나 피격 없이 지나가면 사라지고,
+// 남아 있더라도(선공/후공 상관없이) 라운드 종료 시 반드시 풀림.
 // 직전 행동도 방어류 성공이었으면 성공률 감소
 const GUARD_REPEAT_CHANCE = 0.33;
 
@@ -339,6 +340,11 @@ function expireUnusedGuard(entries, activeIdx, side, log) {
   entries[side][activeIdx[side]] = { ...pkmn, guard: null };
   const n = pkmn.name ?? "포켓몬";
   log.push(`${n}의 ${pkmn.guard.name}${josa(pkmn.guard.name, "이가")} 풀렸다!`);
+}
+
+// 라운드 종료 시 양쪽 출전 포켓몬의 방어류 해제 (방어류는 그 라운드에만 유효)
+function clearGuards(entries, activeIdx, log) {
+  for (const side of ["p1", "p2"]) expireUnusedGuard(entries, activeIdx, side, log);
 }
 
 // 도발: 걸린 다음 라운드부터 3라운드간 공격 기술(power>0)만 사용 가능. taunt: { startTurn, expireTurn }
@@ -450,6 +456,7 @@ function buildTurnAdvanceUpdate(room, entries, activeIdx, currentTurn, log, even
   if (alreadyPendingSides.size > 0) {
     // 누가 쓰러져 교체 대기가 되면 남은 행동은 취소되고 라운드가 끝나므로 풀죽음도 여기서 해제
     clearFlinch(entries, activeIdx);
+    clearGuards(entries, activeIdx, log);
     update.battle_turn = null;
     return update;
   }
@@ -461,6 +468,8 @@ function buildTurnAdvanceUpdate(room, entries, activeIdx, currentTurn, log, even
 
   // 풀죽음: 그 라운드에만 유효 (이미 행동한 뒤에 걸렸으면 아무 효과 없이 사라짐)
   clearFlinch(entries, activeIdx);
+  // 방어류: 그 라운드에만 유효 (선공/후공 상관없이 라운드 종료 시 해제)
+  clearGuards(entries, activeIdx, log);
 
   // 미래예지: 예약된 라운드가 됐으면(교체 대기로 라운드 종료가 건너뛰어졌으면 그다음 라운드 종료에) 지금 필드의 포켓몬을 공격
   for (const side of ["p1", "p2"]) {
@@ -937,7 +946,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
     currentAttacker = { ...currentAttacker, ghostDive: { moveIdx, underground: !!moveData.dig, airborne: !!moveData.fly } };
     entries[myKey][activeIdx[myKey]] = currentAttacker;
   } else if (moveData.spikyShield || moveData.defend) {
-    // 방어류(니들가드/방어/판별): 상대의 다음 행동 하나에만 유지 (막으면 소모, 피격되지 않으면 사라짐).
+    // 방어류(니들가드/방어/판별): 이번 라운드 안에서만 유효 (막으면 소모, 피격되지 않으면 사라짐, 라운드 종료 시 해제).
     // 직전 행동도 방어류 성공이었으면 45% 확률로만 성공. 성공하면 기존 방어류 상태를 새것으로 교체.
     const attackerName = currentAttacker.name ?? "포켓몬";
     log.push(`${attackerName}의 ${moveSlot.name}!`);
