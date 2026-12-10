@@ -1044,8 +1044,8 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
     log.push(`${attackerName}의 ${moveSlot.name}!`);
     log.push("그러나 실패했다!");
     moveFailed = true;
-  } else if (defGuard && !defGuard.spiky && moveData.power > 0 && !breaksProtection) {
-    // 상대의 방어/판별: 공격 기술을 막고 방어 상태 소모 (변화기는 막지 않음)
+  } else if (defGuard && !defGuard.spiky && (moveData.power > 0 || moveData.taunt) && !breaksProtection) {
+    // 상대의 방어/판별: 공격 기술과 도발을 막고 방어 상태 소모 (그 외 변화기는 막지 않음)
     const attackerName = currentAttacker.name ?? "포켓몬";
     const defenderName = defender.name ?? "포켓몬";
     log.push(`${attackerName}의 ${moveSlot.name}!`);
