@@ -319,6 +319,10 @@ const TRAP_MIN_TURNS = 4;
 const TRAP_MAX_TURNS = 5;
 const TRAP_DAMAGE_RATIO = 1 / 16;
 
+// 저주: 사용한 쪽이 자기 최대 체력의 1/2을 깎고, 상대는 라운드 종료마다 최대 체력의 1/4 데미지. 교체하면 풀림. curse: true
+const CURSE_COST_RATIO = 1 / 2;
+const CURSE_DAMAGE_RATIO = 1 / 4;
+
 // 방어류(방어/판별/니들가드): 상대의 다음 행동 하나에만 유지. 그 행동에 피격되지 않으면(막을 게 없었으면) 사라짐.
 // 직전 행동도 방어류 성공이었으면 성공률 감소
 const GUARD_REPEAT_CHANCE = 0.33;
@@ -365,7 +369,7 @@ export function isMoveLocked(pokemon, moveName, currentTurn) {
 function targetsOpponent(moveData) {
   if (moveData.power > 0) return true;
   if (moveData.effect?.status || moveData.effect?.volatile) return true;
-  if (moveData.taunt || moveData.roar || moveData.leechSeed) return true;
+  if (moveData.taunt || moveData.roar || moveData.leechSeed || moveData.curse) return true;
   const rank = moveData.rank ?? {};
   return !!(rank.targetAtk || rank.targetDef || rank.targetSpd);
 }
@@ -552,6 +556,18 @@ function buildTurnAdvanceUpdate(room, entries, activeIdx, currentTurn, log, even
       log.push(`${n}${josa(n, "은는")} ${pkmn.trap.name}에서 벗어났다!`);
     }
     entries[side][activeIdx[side]] = updated;
+  }
+
+  // 저주: 라운드 종료마다 최대 체력의 1/4 데미지 (교체하면 풀림)
+  for (const side of ["p1", "p2"]) {
+    const pkmn = entries[side][activeIdx[side]];
+    if (!pkmn?.curse || pkmn.hp <= 0) continue;
+    const damage = Math.max(1, Math.floor((pkmn.maxHp ?? pkmn.hp) * CURSE_DAMAGE_RATIO));
+    const updated = { ...pkmn, hp: Math.max(0, pkmn.hp - damage) };
+    entries[side][activeIdx[side]] = updated;
+    const n = pkmn.name ?? "포켓몬";
+    log.push(`${n}${josa(n, "은는")} 저주받고 있다!`);
+    events.push({ logIndex: log.length - 1, type: "hit", side, hp: updated.hp, status: updated.status ?? null, hasAttacker: false });
   }
 
   // 빛의장막/리플렉터 만료 (날씨와 같은 방식: 사용한 라운드 + 5라운드 뒤 라운드 종료 시 해제)
@@ -1044,8 +1060,8 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
     log.push(`${attackerName}의 ${moveSlot.name}!`);
     log.push("그러나 실패했다!");
     moveFailed = true;
-  } else if (defGuard && !defGuard.spiky && (moveData.power > 0 || moveData.taunt) && !breaksProtection) {
-    // 상대의 방어/판별: 공격 기술과 도발을 막고 방어 상태 소모 (그 외 변화기는 막지 않음)
+  } else if (defGuard && !defGuard.spiky && (moveData.power > 0 || moveData.taunt || moveData.curse) && !breaksProtection) {
+    // 상대의 방어/판별: 공격 기술과 도발/저주를 막고 방어 상태 소모 (그 외 변화기는 막지 않음)
     const attackerName = currentAttacker.name ?? "포켓몬";
     const defenderName = defender.name ?? "포켓몬";
     log.push(`${attackerName}의 ${moveSlot.name}!`);
@@ -1391,6 +1407,23 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
           }
         }
 
+        // 저주: 이미 저주받고 있으면 실패. 성공하면 자기 최대 체력의 1/2을 깎음 (쓰러짐 처리는 아래 반동 체크에서)
+        if (moveData.curse) {
+          if (updatedDefender.curse) {
+            log.push("그러나 실패했다!");
+            moveFailed = true;
+          } else {
+            const me = entries[myKey][activeIdx[myKey]];
+            const cost = Math.max(1, Math.floor((me.maxHp ?? me.hp) * CURSE_COST_RATIO));
+            currentAttacker = { ...me, hp: Math.max(0, me.hp - cost) };
+            entries[myKey][activeIdx[myKey]] = currentAttacker;
+            updatedDefender = { ...updatedDefender, curse: true };
+            const an = currentAttacker.name ?? "포켓몬";
+            log.push(`${an}${josa(an, "은는")} 자신의 체력을 깎아서 ${defenderName}에게 저주를 걸었다!`);
+            events.push({ logIndex: log.length - 1, type: "hit", side: myKey, hp: currentAttacker.hp, status: currentAttacker.status ?? null, hasAttacker: false });
+          }
+        }
+
         // 씨뿌리기: 풀 타입에게는 효과 없음, 이미 씨가 심어져 있으면 실패
         if (moveData.leechSeed) {
           if (pokemonTypes(updatedDefender).includes("풀")) {
@@ -1610,7 +1643,7 @@ function crashDamage(pokemon) {
 // 교체로 들어가는 포켓몬에게서 해제되는 상태 (방어류/빛의장막·리플렉터/신비의부적/연속자르기 누적/방어류 연속 사용 기록/도발/카운터용 피격 데미지/회오리불꽃류/아쿠아링/지옥찌르기/빗나감 기록/충전/파괴광선 반동/씨뿌리기/날개쉬기/혼란·풀죽음)
 function clearOnSwitchOut(pokemon) {
   const { "혼란": _confusion, "풀죽음": _flinch, ...volatiles } = pokemon.volatiles ?? {};
-  return { ...pokemon, guard: null, guardStreak: false, screen: null, amulet: null, furyCutter: 0, taunt: null, lastDamageTaken: 0, trap: null, aquaRing: false, throatChop: null, missedRound: null, charge: null, recharge: null, leechSeed: null, roost: null, volatiles };
+  return { ...pokemon, guard: null, guardStreak: false, screen: null, amulet: null, furyCutter: 0, taunt: null, lastDamageTaken: 0, trap: null, aquaRing: false, throatChop: null, missedRound: null, charge: null, recharge: null, leechSeed: null, roost: null, curse: false, volatiles };
 }
 
 // 교체 공통 처리(자발적 교체/강제 교체/유턴): 나가는 포켓몬 상태 정리 -> 내보내기 로그/연출 -> 장판 적용.
