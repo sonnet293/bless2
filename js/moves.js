@@ -192,7 +192,9 @@ export const MOVES = {
   "힘흡수":           { power: 0,  type: "풀", accuracy: 100, alwaysHit: false, effect: null, strengthSap: 6,
                         targetSelf: false, rank: { targetAtk: -1, turns: 2 } },
   "리프스톰":           { power: 70,  type: "풀", accuracy: 90, alwaysHit: false, effect: null, targetSelf: false, rank: { atk: -1, turns: 2 } },
-  
+  "목화포자": { power: 0, type: "풀", accuracy: 100, alwaysHit: true, effect: null,
+                rank: { targetSpd: -2, turns: 3 } },
+
   // ───── 얼음 ─────
   "눈보라":         { power: 70, type: "얼음", accuracy: 70,  alwaysHit: false, effect: { chance: 0.1, status: "얼음" }, aoeEnemy: true, weatherAlwaysHit: ["싸라기눈"] },
   "얼음뭉치":       { power: 30, type: "얼음", accuracy: 100, alwaysHit: false,  effect: null, priority: 1 },
