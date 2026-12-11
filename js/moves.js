@@ -7,7 +7,7 @@ export const MOVES = {
                 rank: { atk: 2, turns: 3 } },
   "코튼가드": { power: 0, type: "풀", accuracy: 100, alwaysHit: true, effect: null,
                 rank: { def: 3, turns: 3 } },
-  "고속이동": { power: 0, type: "노말", accuracy: 100, alwaysHit: true, effect: null,
+  "고속이동": { power: 0, type: "에스퍼", accuracy: 100, alwaysHit: true, effect: null,
                 rank: { spd: 2, turns: 3 } },
   "명상":     { power: 0, type: "에스퍼", accuracy: 100, alwaysHit: true, effect: null,
                 rank: { atk: 1, def: 1, turns: 3 } },
