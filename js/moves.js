@@ -157,7 +157,8 @@ export const MOVES = {
   "찌리리따끔따끔":   { power: 50, type: "전기", accuracy: 100, alwaysHit: false, effect: { chance: 0.3, volatile: "풀죽음" } },
   "와일드볼트":{ power: 60, type: "전기", accuracy: 100, alwaysHit: false, effect: { recoil: 0.25 } },
   "파라볼라차지": { power: 50, type: "전기", accuracy: 100, alwaysHit: false, effect: { drain: 0.15 } },
-
+  "괴전파":           { power: 0,  type: "전기", accuracy: 100, alwaysHit: true,  targetSelf: false, effect: null,
+                      rank: { targetAtk: -2, turns: 3 } },
   // ───── 풀 ─────
   "에너지볼":       { power: 40, type: "풀", accuracy: 100, alwaysHit: false, effect: null,
                       rank: { chance: 0.1, targetDef: -1, turns: 2 } },
