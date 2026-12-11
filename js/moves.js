@@ -172,7 +172,7 @@ export const MOVES = {
                       rank: { atk: 1, turns: 2 } },
   "흡수":           { power: 30, type: "풀", accuracy: 100, alwaysHit: false, effect: { drain: 0.15 } },
   "메가드레인":     { power: 30, type: "풀", accuracy: 100, alwaysHit: false, effect: { drain: 0.15 } },
-  "기가드레인":     { power: 45, type: "풀", accuracy: 100, alwaysHit: false, effect: { drain: 0.15 } },
+  "기가드레인":     { power: 50, type: "풀", accuracy: 100, alwaysHit: false, effect: { drain: 0.15 } },
   "매지컬리프":     { power: 40, type: "풀", accuracy: 100, alwaysHit: true,  effect: null },
   "하바네로엑기스": { power: 0,  type: "풀", accuracy: 100, alwaysHit: true,  targetSelf: false, effect: null,
                       rank: { targetAtk: 2, targetDef: -2, turns: 2 } },
