@@ -453,15 +453,9 @@ function clearFlinch(entries, activeIdx) {
 function buildTurnAdvanceUpdate(room, entries, activeIdx, currentTurn, log, events, alreadyPendingSides = new Set(), weather = room.weather ?? null) {
   const update = {};
 
-  if (alreadyPendingSides.size > 0) {
-    // 누가 쓰러져 교체 대기가 되면 남은 행동은 취소되고 라운드가 끝나므로 풀죽음도 여기서 해제
-    clearFlinch(entries, activeIdx);
-    clearGuards(entries, activeIdx, log);
-    update.battle_turn = null;
-    return update;
-  }
-
-  if (room.battle_turn === room.round_first) {
+  // 누가 쓰러져 교체 대기가 되면(alreadyPendingSides) 남은 행동은 취소되고 바로 라운드 종료 처리로 넘어감.
+  // 라운드 종료 효과는 모두 적용하고, 교체는 그 뒤에 받는다.
+  if (alreadyPendingSides.size === 0 && room.battle_turn === room.round_first) {
     update.battle_turn = room.battle_turn === "p1" ? "p2" : "p1";
     return update;
   }
@@ -471,13 +465,13 @@ function buildTurnAdvanceUpdate(room, entries, activeIdx, currentTurn, log, even
   // 방어류: 그 라운드에만 유효 (선공/후공 상관없이 라운드 종료 시 해제)
   clearGuards(entries, activeIdx, log);
 
-  // 미래예지: 예약된 라운드가 됐으면(교체 대기로 라운드 종료가 건너뛰어졌으면 그다음 라운드 종료에) 지금 필드의 포켓몬을 공격
+  // 미래예지: 예약된 라운드가 됐으면 지금 필드의 포켓몬을 공격 (쓰러져 있으면 예약을 유지해서 교체해 나온 포켓몬을 다음 라운드 종료에 공격)
   for (const side of ["p1", "p2"]) {
     const fs = room[`${side}_future_sight`];
     if (!fs || currentTurn < fs.hitTurn) continue;
-    update[`${side}_future_sight`] = null;
     const pkmn = entries[side][activeIdx[side]];
     if (!pkmn || pkmn.hp <= 0) continue;
+    update[`${side}_future_sight`] = null;
     const hit = futureSightDamage(fs, pkmn, weather?.type);
     const n = pkmn.name ?? "포켓몬";
     const updated = { ...pkmn, hp: Math.max(0, pkmn.hp - hit.dmg) };
@@ -489,13 +483,13 @@ function buildTurnAdvanceUpdate(room, entries, activeIdx, currentTurn, log, even
     else if (hit.typeMult < 1) log.push("효과가 별로인 듯하다...");
   }
 
-  // 희망사항: 빈 다음 라운드 종료 시 그 진영에 나와 있는 포켓몬 회복
+  // 희망사항: 빈 다음 라운드 종료 시 그 진영에 나와 있는 포켓몬 회복 (쓰러져 있으면 유지해서 교체해 나온 포켓몬이 다음 라운드 종료에 회복)
   for (const side of ["p1", "p2"]) {
     const wish = room[`${side}_wish`];
     if (!wish || currentTurn < wish.turn) continue;
-    update[`${side}_wish`] = null;
     const pkmn = entries[side][activeIdx[side]];
     if (!pkmn || pkmn.hp <= 0) continue;
+    update[`${side}_wish`] = null;
     log.push(`${wish.name}의 희망사항이 이루어졌다!`);
     const maxHp = pkmn.maxHp ?? pkmn.hp;
     const heal = Math.min(maxHp - pkmn.hp, Math.max(1, Math.round(maxHp * WISH_HEAL_RATIO)));
@@ -511,7 +505,7 @@ function buildTurnAdvanceUpdate(room, entries, activeIdx, currentTurn, log, even
 
   for (const side of ["p1", "p2"]) {
     const pkmn = entries[side][activeIdx[side]];
-    if (!pkmn) continue;
+    if (!pkmn || pkmn.hp <= 0) continue;
     const tick = applyEndOfTurnStatusDamage(pkmn, currentTurn);
     if (tick.damage > 0) {
       entries[side][activeIdx[side]] = tick.pokemon;
@@ -582,7 +576,7 @@ function buildTurnAdvanceUpdate(room, entries, activeIdx, currentTurn, log, even
   // 빛의장막/리플렉터 만료 (날씨와 같은 방식: 사용한 라운드 + 5라운드 뒤 라운드 종료 시 해제)
   for (const side of ["p1", "p2"]) {
     const pkmn = entries[side][activeIdx[side]];
-    if (!pkmn?.screen || currentTurn < pkmn.screen.expireTurn) continue;
+    if (!pkmn?.screen || pkmn.hp <= 0 || currentTurn < pkmn.screen.expireTurn) continue;
     entries[side][activeIdx[side]] = { ...pkmn, screen: null };
     const n = pkmn.name ?? "포켓몬";
     log.push(`${n}의 ${pkmn.screen.name}${josa(pkmn.screen.name, "이가")} 사라졌다!`);
@@ -591,7 +585,7 @@ function buildTurnAdvanceUpdate(room, entries, activeIdx, currentTurn, log, even
   // 신비의부적 만료
   for (const side of ["p1", "p2"]) {
     const pkmn = entries[side][activeIdx[side]];
-    if (!pkmn?.amulet || currentTurn < pkmn.amulet.expireTurn) continue;
+    if (!pkmn?.amulet || pkmn.hp <= 0 || currentTurn < pkmn.amulet.expireTurn) continue;
     entries[side][activeIdx[side]] = { ...pkmn, amulet: null };
     const n = pkmn.name ?? "포켓몬";
     log.push(`${n}${josa(n, "을를")} 감싸던 신비의부적이 사라졌다!`);
@@ -600,7 +594,7 @@ function buildTurnAdvanceUpdate(room, entries, activeIdx, currentTurn, log, even
   // 도발 만료: 마지막 라운드 종료 시 해제
   for (const side of ["p1", "p2"]) {
     const pkmn = entries[side][activeIdx[side]];
-    if (!pkmn?.taunt || currentTurn < pkmn.taunt.expireTurn) continue;
+    if (!pkmn?.taunt || pkmn.hp <= 0 || currentTurn < pkmn.taunt.expireTurn) continue;
     entries[side][activeIdx[side]] = { ...pkmn, taunt: null };
     const n = pkmn.name ?? "포켓몬";
     log.push(`${n}의 도발이 풀렸다!`);
@@ -609,7 +603,7 @@ function buildTurnAdvanceUpdate(room, entries, activeIdx, currentTurn, log, even
   // 지옥찌르기 만료: 마지막 라운드 종료 시 해제
   for (const side of ["p1", "p2"]) {
     const pkmn = entries[side][activeIdx[side]];
-    if (!pkmn?.throatChop || currentTurn < pkmn.throatChop.expireTurn) continue;
+    if (!pkmn?.throatChop || pkmn.hp <= 0 || currentTurn < pkmn.throatChop.expireTurn) continue;
     entries[side][activeIdx[side]] = { ...pkmn, throatChop: null };
     const n = pkmn.name ?? "포켓몬";
     log.push(`${n}${josa(n, "은는")} 다시 소리 기술을 쓸 수 있게 되었다!`);
@@ -659,8 +653,9 @@ function buildTurnAdvanceUpdate(room, entries, activeIdx, currentTurn, log, even
   }
 
   let winner = null;
-  let needsSwitch = false;
+  let needsSwitch = alreadyPendingSides.size > 0;
   for (const side of ["p1", "p2"]) {
+    if (alreadyPendingSides.has(side)) continue; // 행동 중에 이미 쓰러져 로그/교체 대기 처리가 끝난 쪽
     const opp = side === "p1" ? "p2" : "p1";
     const faint = handleFaintSwitch(entries, side, activeIdx);
     if (!faint.fainted) continue;
@@ -677,6 +672,9 @@ function buildTurnAdvanceUpdate(room, entries, activeIdx, currentTurn, log, even
 
   if (winner) {
     update.battle_winner = winner;
+    // 승부가 났으면 교체 대기는 취소
+    update.p1_pending_switch = false;
+    update.p2_pending_switch = false;
     return update;
   }
 
@@ -1743,6 +1741,10 @@ export function switchPokemon(room, myKey, targetIdx) {
       log.push(`${displayName(oppKey, room)} 승리!`);
     } else {
       update[`${myKey}_pending_switch`] = true;
+      // 자발적 교체로 나왔다가 장판에 쓰러짐: 이번 라운드는 여기서 끝나므로 라운드 종료 처리 (강제 교체는 이미 처리된 뒤임)
+      if (!pendingSwitch) {
+        Object.assign(update, buildTurnAdvanceUpdate({ ...room, ...update }, entries, activeIdx, room.round_no ?? 1, log, events, new Set([myKey])));
+      }
     }
     update[`${myKey}_entry`] = entries[myKey];
     update[`${oppKey}_entry`] = entries[oppKey];
