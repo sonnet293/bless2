@@ -1069,8 +1069,8 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
     log.push(`${attackerName}의 ${moveSlot.name}!`);
     log.push("그러나 실패했다!");
     moveFailed = true;
-  } else if (defGuard && !defGuard.spiky && (moveData.power > 0 || moveData.taunt || moveData.curse) && !breaksProtection) {
-    // 상대의 방어/판별: 공격 기술과 도발/저주를 막고 방어 상태 소모 (그 외 변화기는 막지 않음)
+  } else if (defGuard && !defGuard.spiky && targetsOpponent(moveData) && !breaksProtection) {
+    // 상대의 방어/판별: 상대를 노리는 기술(공격기/랭크 다운/상태이상 등 변화기)을 모두 막고 방어 상태 소모 (고스트다이브류만 뚫음)
     const attackerName = currentAttacker.name ?? "포켓몬";
     const defenderName = defender.name ?? "포켓몬";
     log.push(`${attackerName}의 ${moveSlot.name}!`);
