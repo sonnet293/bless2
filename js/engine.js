@@ -429,13 +429,15 @@ function handleFaintSwitch(entries, sideKey, activeIdx) {
   return { fainted: true, allFainted: !hasAliveBench, name };
 }
 
-// 미래예지 데미지: 사용 당시 공격자의 공격력/타입으로 계산 (랭크 보정/급소 없음). 맞는 쪽은 지금 필드의 포켓몬.
-function futureSightDamage(fs, defender, weatherType) {
+// 미래예지 데미지: 사용 시점이 아니라 "적중 시점"의 능력치/타입/랭크로 계산 (급소 없음). 맞는 쪽은 지금 필드의 포켓몬.
+// caster: 미래예지를 쓴 포켓몬의 지금 상태, atkRank: 그 공격 랭크 (필드를 떠났거나 쓰러졌으면 0), defRank: 맞는 쪽의 방어 랭크
+function futureSightDamage(fs, caster, atkRank, defender, defRank, weatherType) {
   const typeMult = getDefenderTypeMultiplier(fs.type, pokemonTypes(defender));
-  const stab = hasStab(fs.attackerTypes ?? [], fs.type) ? 1.3 : 1;
+  const stab = hasStab(pokemonTypes(caster), fs.type) ? 1.3 : 1;
   const weatherMult = weatherPowerMultiplier(weatherType, fs.type);
-  const defMult = rankMultiplier(clampRank(sandstormDefenseBonus(defender, weatherType)));
-  const rawDamage = (fs.power + (fs.atk ?? 0) * 4 + rollD10()) * typeMult * stab * weatherMult - defender.def * 3 * defMult;
+  const atkMult = rankMultiplier(atkRank);
+  const defMult = rankMultiplier(clampRank(defRank + sandstormDefenseBonus(defender, weatherType)));
+  const rawDamage = (fs.power + (caster.atk ?? 0) * 4 + rollD10()) * atkMult * typeMult * stab * weatherMult - defender.def * 3 * defMult;
   const screenMult = defender.screen ? SCREEN_DAMAGE_MULT : 1;
   return { dmg: Math.max(0, Math.round(rawDamage * screenMult)), typeMult };
 }
@@ -472,7 +474,14 @@ function buildTurnAdvanceUpdate(room, entries, activeIdx, currentTurn, log, even
     const pkmn = entries[side][activeIdx[side]];
     if (!pkmn || pkmn.hp <= 0) continue;
     update[`${side}_future_sight`] = null;
-    const hit = futureSightDamage(fs, pkmn, weather?.type);
+    // 공격자의 랭크는 쓴 포켓몬이 아직 필드에 있을 때만 반영 (교체했거나 쓰러졌으면 보정 없음)
+    const casterSide = side === "p1" ? "p2" : "p1";
+    const casterIdx = fs.attackerIdx ?? activeIdx[casterSide];
+    const caster = entries[casterSide][casterIdx];
+    const casterOnField = casterIdx === activeIdx[casterSide] && caster.hp > 0;
+    const atkRank = casterOnField ? getEffectiveRank(room[`${casterSide}_ranks`], "atk", currentTurn) : 0;
+    const defRank = getEffectiveRank(room[`${side}_ranks`], "def", currentTurn);
+    const hit = futureSightDamage(fs, caster, atkRank, pkmn, defRank, weather?.type);
     const n = pkmn.name ?? "포켓몬";
     const updated = { ...pkmn, hp: Math.max(0, pkmn.hp - hit.dmg) };
     entries[side][activeIdx[side]] = updated;
@@ -660,17 +669,17 @@ function buildTurnAdvanceUpdate(room, entries, activeIdx, currentTurn, log, even
     const faint = handleFaintSwitch(entries, side, activeIdx);
     if (!faint.fainted) continue;
 
+    log.push(`${faint.name}${josa(faint.name, "은는")} 쓰러졌다!`);
     if (faint.allFainted) {
       winner = opp;
-      log.push(`${displayName(opp, room)} 승리!`);
     } else {
       update[`${side}_pending_switch`] = true;
       needsSwitch = true;
-      log.push(`${faint.name}${josa(faint.name, "은는")} 쓰러졌다!`);
     }
   }
 
   if (winner) {
+    log.push(`${displayName(winner, room)} 승리!`);
     update.battle_winner = winner;
     // 승부가 났으면 교체 대기는 취소
     update.p1_pending_switch = false;
@@ -1022,8 +1031,7 @@ export function useMove(room, myKey, moveIdx, uTurnIdx = null) {
         hitTurn: currentTurn + FUTURE_SIGHT_DELAY,
         power: moveData.power,
         type: moveData.type,
-        atk: currentAttacker.atk,
-        attackerTypes: pokemonTypes(currentAttacker),
+        attackerIdx: activeIdx[myKey], // 능력치/타입/랭크는 적중 시점에 이 포켓몬에게서 읽음
       };
       log.push(`${attackerName}${josa(attackerName, "은는")} 미래를 내다보았다!`);
     }
